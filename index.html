@@ -57,6 +57,7 @@ section.view{display:none}section.view.on{display:block}
 .item h3{font-size:22px;margin:8px 0 4px}
 .item p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .item img{width:100%;max-height:420px;min-height:60px;object-fit:cover;border-radius:12px;margin-top:8px;display:block;background:var(--line)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:20px;align-items:start}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .acts button{min-height:40px;padding:0 14px;background:transparent;color:var(--ink);border:1.5px solid var(--line);font-weight:500}
 .acts button.liked{border-color:var(--acc);color:var(--acc)}
@@ -178,10 +179,10 @@ form.box{background:var(--card);border-radius:18px;padding:18px;display:grid;gap
    <h3 style="font-size:24px" id="chtitle"></h3>
    <div class="mut" id="chdesc"></div>
    <input type="file" id="chimg" accept="image/*">
-   <textarea id="chtext" placeholder="한 줄 설명을 남겨주세요" maxlength="500"></textarea>
+   <input id="chtext" placeholder="한 줄 설명" maxlength="200">
    <button type="submit">인증하기</button>
   </form>
-  <div class="feed" id="chlist" style="margin-top:20px"></div>
+  <div class="gal" id="chlist"></div>
  </section>
 
  <section class="view" id="v-board">
@@ -229,7 +230,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const ago=t=>{const m=Math.round((Date.now()-t)/6e4);if(m<1)return'방금';if(m<60)return m+'분 전';if(m<1440)return Math.round(m/60)+'시간 전';const d=new Date(t);return`${d.getMonth()+1}월 ${d.getDate()}일`};
 
 const BANK=['요즘 퇴근 후 가장 기다려지는 순간은?','재택하면서 새로 생긴 나만의 루틴이 있다면?','지금 책상 위에서 가장 아끼는 물건은?','어린 시절 꿈이 무엇이었나요?','최근에 산 것 중 만족도 1위는?','점심 메뉴 고민 끝! 요즘 최애 메뉴는?','이번 주말에 꼭 하고 싶은 한 가지는?','요즘 반복 재생하는 노래가 있나요?','올해 가장 잘했다 싶은 선택은?','지금 당장 떠날 수 있다면 어디로?','동료들에게 추천하고 싶은 작은 습관은?','재택 중 가장 웃겼던 순간은?','올겨울 꼭 먹어야 하는 음식은?','연말에 가장 기대되는 일은?','요즘 나를 웃게 하는 작은 것은?'];
-const CH=[{id:'desk',t:'책상 인증',d:'오늘 내 재택 책상, 어떤 모습인지 글로 소개해 주세요.'},{id:'walk',t:'산책 인증',d:'점심이나 퇴근 후 걸은 길, 만난 풍경을 공유해요.'},{id:'kid',t:'어린 시절 이야기',d:'어릴 적 에피소드를 들려주세요. 누군지 맞혀보는 재미!'},{id:'pet',t:'재택 동료(반려동물·식물)',d:'옆에서 같이 일하는 친구를 소개해요.'},{id:'heal',t:'치유(병원·힐링·운동)',d:'병원 다녀온 날, 나만의 힐링 시간, 오늘 한 운동까지. 나를 돌본 순간을 나눠요. 진료 기록처럼 민감한 정보는 빼고 올려주세요.'},{id:'etc',t:'기타',d:'위 챌린지에 없는 소소한 일상 인증이라면 무엇이든 좋아요.'}];
+const CH=[{id:'desk',t:'책상 인증',d:'오늘 내 재택 책상, 있는 그대로 보여주세요.'},{id:'walk',t:'산책 인증',d:'점심이나 퇴근 후 걸은 길, 만난 풍경을 공유해요.'},{id:'kid',t:'어린 시절 사진 공개',d:'누군지 맞혀보는 재미! 어릴 적 사진을 올려주세요.'},{id:'pet',t:'재택 동료(반려동물·식물)',d:'옆에서 같이 일하는 친구를 소개해요.'},{id:'heal',t:'치유(병원·힐링·운동)',d:'병원 다녀온 날, 나만의 힐링 시간, 오늘 한 운동까지. 나를 돌본 순간을 나눠요. 진료 기록처럼 민감한 정보는 빼고 올려주세요.'},{id:'etc',t:'기타',d:'위 챌린지에 없는 소소한 일상 인증이라면 무엇이든 좋아요.'}];
 const CATS=['집밥','배달','외식','간편식','기타'];
 
 const S={members:{},posts:[],comments:[],answers:[],likes:{},coffee:[],daily:{},me:null,names:{},canWrite:true,cat:'오늘',ch:'desk'};
