@@ -44,7 +44,7 @@ section.view{display:none}section.view.on{display:block}
 .note{background:var(--card);border-radius:14px;padding:12px 16px;margin-bottom:18px;font-size:14px}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
 @media(max-width:820px){.grid2{grid-template-columns:1fr}}
-.qcard{background:var(--ink);color:var(--bg);border-radius:22px;padding:28px;display:grid;gap:16px}
+.qcard{background:var(--ink);color:var(--bg);border-radius:22px;padding:28px;display:grid;gap:16px;align-self:start}
 .qcard .lab{font-size:14px;opacity:.75}
 .qcard h2{font-size:clamp(28px,4vw,42px)}
 .qcard button{background:var(--sun);color:var(--sunk);justify-self:start}
@@ -56,7 +56,7 @@ section.view{display:none}section.view.on{display:block}
 .tag{background:var(--sun);color:var(--sunk);border-radius:999px;padding:1px 10px;font-size:13px;font-weight:700}
 .item h3{font-size:22px;margin:8px 0 4px}
 .item p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-.item img{width:100%;max-height:420px;min-height:60px;object-fit:cover;border-radius:12px;margin-top:8px;display:block;background:var(--line)}
+.item img{width:100%;height:auto;max-height:480px;min-height:60px;object-fit:contain;border-radius:12px;margin-top:8px;display:block;background:var(--line)}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:20px;align-items:start}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .acts button{min-height:40px;padding:0 14px;background:transparent;color:var(--ink);border:1.5px solid var(--line);font-weight:500}
@@ -73,6 +73,12 @@ form.box{background:var(--card);border-radius:18px;padding:18px;display:grid;gap
 .empty{color:var(--mut);padding:24px;text-align:center;background:var(--card);border-radius:16px}
 .match{background:var(--sun);color:var(--sunk);border-radius:22px;padding:24px;display:grid;gap:8px;margin-bottom:24px}
 .match h2{font-size:clamp(26px,4vw,40px)}
+.chat{background:var(--card);border-radius:18px;padding:18px;margin-bottom:24px;display:grid;gap:10px}
+.chat h3{font-size:22px}
+#chatlog{max-height:340px;min-height:80px;overflow-y:auto;display:grid;gap:8px;align-content:start}
+.msg{max-width:80%;padding:8px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--line);justify-self:start;overflow-wrap:anywhere;white-space:pre-wrap}
+.msg.me{justify-self:end;background:var(--sun);color:var(--sunk);border-color:transparent}
+.msg small{display:block;font-size:12px;opacity:.7}
 .pairs{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
 .pair{background:var(--card);border-radius:14px;padding:14px;font-size:15px}
 .pair span{display:block}
@@ -148,6 +154,12 @@ form.box{background:var(--card);border-radius:18px;padding:18px;display:grid;gap
 
  <section class="view" id="v-coffee">
   <div class="match" id="mymatch"><h2>오늘의 커피챗</h2><div>참여 신청하면 매일 다른 팀 동료와 새로 짝이 정해져요.</div></div>
+  <div class="chat hidden" id="chatbox">
+   <h3 id="chattitle">대화방</h3>
+   <div id="chatlog" aria-live="polite"></div>
+   <form class="cform" id="chatform"><input id="chatin" placeholder="메시지를 입력하세요" maxlength="300" autocomplete="off"><button type="submit">보내기</button></form>
+   <div class="mut">오늘의 짝(또는 같은 조)끼리만 볼 수 있는 대화방이에요. 내일은 새 짝과 새 대화방이 열려요.</div>
+  </div>
   <div class="grid2">
    <form class="box" id="cform">
     <h3 style="font-size:24px">커피챗 참여 정보</h3>
@@ -170,7 +182,7 @@ form.box{background:var(--card);border-radius:18px;padding:18px;display:grid;gap
   <div class="sec-h"><h2>이번 주 활동 랭커</h2><span class="mut">글 3점 · 답변 2점 · 댓글 1점 · 받은 좋아요 1점</span></div>
   <div class="rank" id="rank"></div>
   <div class="sec-h"><h2>반응이 가장 뜨거웠던 글</h2></div>
-  <div class="feed" id="hl"></div>
+  <div class="gal" id="hl"></div>
  </section>
 
  <section class="view" id="v-challenge">
@@ -299,6 +311,26 @@ const pairsFor=()=>{
  return out;
 };
 
+/* coffee-chat room: only the matched group can read/write (room id contains their uids) */
+let chatRoom=null,chatUnsub=null,chatMsgs=[],chatPeers=[];
+const drawChat=()=>{
+ const log=$('chatlog');if(!log)return;
+ const near=log.scrollHeight-log.scrollTop-log.clientHeight<80;
+ $('chattitle').textContent=chatPeers.length?`${chatPeers.map(nm).join(', ')} 님과의 대화방`:'대화방';
+ log.innerHTML=chatMsgs.length?chatMsgs.map(m=>`<div class="msg${mine(m.author)?' me':''}"><small>${mine(m.author)?'나':esc(nm(m.author))} · ${ago(m.ts)}</small>${esc(m.text)}</div>`).join(''):'<div class="mut">첫 인사를 건네보세요 ☕</div>';
+ if(near)log.scrollTop=log.scrollHeight;
+};
+const syncChat=myg=>{
+ const ok=!!(db&&myg&&myg.length>1);
+ $('chatbox').classList.toggle('hidden',!ok);
+ if(!ok){if(chatUnsub){chatUnsub();chatUnsub=null}chatRoom=null;chatMsgs=[];chatPeers=[];return}
+ chatPeers=myg.filter(p=>p.id!==S.me).map(p=>p.id);
+ const room=today+'_'+myg.map(p=>p.id).sort().join('_');
+ if(room===chatRoom){drawChat();return}
+ if(chatUnsub)chatUnsub();
+ chatRoom=room;chatMsgs=[];drawChat();$('chatlog').scrollTop=0;
+ chatUnsub=db.collection('chats/'+room+'/messages').onSnapshot(s=>{chatMsgs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.ts-b.ts);const l=$('chatlog');drawChat();if(l)l.scrollTop=l.scrollHeight},()=>status('대화를 불러오지 못했어요.'));
+};
 function render(){
  const keep={};document.querySelectorAll('input[id^="c-"]').forEach(i=>{if(i.value)keep[i.id]=i.value});
  const ae=document.activeElement,aid=ae?.id?.startsWith('c-')?ae.id:null,sel=aid?[ae.selectionStart,ae.selectionEnd]:null;
@@ -325,6 +357,7 @@ function draw(){
  const myg=pairs.find(g=>g.some(p=>p.id===S.me));
  $('mymatch').innerHTML=myg&&myg.length>1?`<div>${now.getMonth()+1}월 ${now.getDate()}일 오늘의 커피챗 짝</div><h2>${myg.filter(p=>p.id!==S.me).map(p=>esc(nm(p.id))).join(', ')}</h2>${myg.filter(p=>p.id!==S.me).map(p=>`<div>${esc(p.team||'')} · ${esc(p.intro||'')}</div>`).join('')}<div style="font-size:14px">언제든 편할 때 메신저로 먼저 인사하고 가볍게 대화해 보세요. 내일은 또 새로운 짝이 기다려요.</div>`
   :`<h2>오늘의 커피챗</h2><div>${me?.on?'짝이 될 동료를 기다리는 중이에요.':'아래에서 참여 신청하면 매일 다른 팀 동료와 새로 짝이 정해져요.'}</div>`;
+ syncChat(myg);
  if(me&&!S.cfill){S.cfill=1;$('cteam').value=me.team||'';$('cintro').value=me.intro||'';$('con').checked=!!me.on}
 
  const wk=S.posts.filter(p=>p.ts>=monTs);const wa=S.answers.filter(a=>a.ts>=monTs);
@@ -376,6 +409,8 @@ $('chform').addEventListener('submit',guard(async()=>{const body=$('chtext').val
 
 $('gform').addEventListener('submit',guard(async()=>{const name=$('gname').value.trim();if(!name)return;await db.doc('members/'+S.me).set({name,ts:Date.now()});gate(false)}));
 $('cform').addEventListener('submit',guard(async()=>{await db.doc('coffee/'+S.me).set({team:$('cteam').value.trim(),intro:$('cintro').value.trim(),on:$('con').checked,ts:Date.now()});status('커피챗 정보를 저장했어요.')}));
+
+$('chatform').addEventListener('submit',guard(async()=>{const t=$('chatin').value.trim();if(!t||!chatRoom)return;await db.collection('chats/'+chatRoom+'/messages').doc(uid()).set({text:t,author:S.me,ts:Date.now()});$('chatin').value='';$('chatin').focus()}));
 
 $('qgen').addEventListener('click',async()=>{
  const b=$('qgen');b.disabled=true;b.textContent='여는 중…';
